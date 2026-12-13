@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="百人一首">
+<meta name="theme-color" content="#264653">
+<title>百人一首 おぼえよう</title>
+<meta name="claude:search" content="百人一首を、クイズで楽しくおぼえる子ども向けのWEBアプリ。上の句を読んで、下の句を4つの選択肢から選ぶ。全100首にふりがな付き。おぼえた歌や、まちがえた歌が記録され、ずかんで一覧も見られる。和紙のような色合いのかるた風のデザイン。">
+<style>
+:root{
+  --bg:#fbf5e6; --paper:#fffdf6; --ink:#2b2b2b; --indigo:#264653; --red:#c0392b;
+  --green:#2a9d5c; --gold:#e9a820; --line:#e2d8bd; --mute:#7a7260;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;overflow-x:hidden;background:var(--bg);color:var(--ink);
+  font-family:"Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo",system-ui,sans-serif;font-size:17px;line-height:1.9}
+ruby rt{font-size:.5em;font-weight:400;color:var(--mute)}
+button{font:inherit;color:inherit;cursor:pointer}
+.wrap{max-width:760px;margin:0 auto;padding:0 12px 40px}
+
+/* ===== 一番上：タイトルとメニュー ===== */
+header{background:var(--indigo);color:#fff;position:sticky;top:0;z-index:20;
+  padding:env(safe-area-inset-top) 0 0}
+header .inner{max-width:760px;margin:0 auto;padding:6px 12px 0}
+header h1{margin:0;font-size:1.15rem;line-height:2;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+header h1 ruby rt{color:#cfe0e6}
+.meter{font-size:.85rem;display:flex;align-items:center;gap:8px}
+.meter .bar{width:110px;height:10px;border-radius:6px;background:rgba(255,255,255,.25);overflow:hidden}
+.meter .bar i{display:block;height:100%;background:var(--gold);width:0;transition:width .4s}
+nav{display:grid;grid-template-columns:repeat(3,1fr);margin-top:4px}
+nav button{background:none;border:0;border-bottom:4px solid transparent;color:#cfe0e6;
+  padding:8px 2px 6px;font-size:1rem;font-weight:700;line-height:1.5}
+nav button .ic{display:block;font-size:1.3rem;line-height:1.3}
+nav button.on{color:#fff;border-bottom-color:var(--gold);background:rgba(255,255,255,.08)}
+
+h2{font-size:1.2rem;margin:20px 0 6px;line-height:2}
+.sub{color:var(--mute);font-size:.9rem;margin:0 0 8px}
+.hide{display:none!important}
+
+/* ===== クイズ：えらぶ ===== */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
+.rbtn{background:var(--paper);border:2px solid var(--line);border-radius:14px;padding:10px 4px;text-align:center;line-height:1.5;font-weight:700}
+.rbtn small{display:block;font-weight:400;color:var(--mute);font-size:.8rem}
+.rbtn:active{transform:scale(.97)}
+.rbtn.wide{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:10px;font-size:1.05rem;padding:14px}
+.rbtn.dis{opacity:.45}
+.rbtn .mini{display:block;height:6px;border-radius:4px;background:var(--line);margin:6px 10px 0;overflow:hidden}
+.rbtn .mini i{display:block;height:100%;background:var(--green)}
+
+/* ===== クイズ：もんだい ===== */
+.qhead{display:flex;justify-content:space-between;align-items:center;margin:12px 0 4px;font-weight:700}
+.qhead .quit{background:none;border:1px solid var(--line);border-radius:8px;padding:2px 12px;font-size:.85rem;color:var(--mute)}
+.qcard{background:var(--paper);border:2px solid var(--line);border-radius:16px;padding:14px 16px 10px;margin:8px 0 12px;text-align:center}
+.qcard .tag{display:inline-block;background:var(--indigo);color:#fff;border-radius:20px;padding:0 12px;font-size:.85rem;line-height:1.8}
+.qcard .kami{font-size:1.5rem;line-height:2.5;font-weight:700;margin:4px 0 0;font-family:"Hiragino Mincho ProN","Yu Mincho",serif;word-break:keep-all;overflow-wrap:anywhere}
+.qcard .who{color:var(--mute);font-size:.9rem}
+.ask{text-align:center;font-weight:700;margin:2px 0 8px}
+.choices{display:grid;gap:10px}
+.choice{background:var(--paper);border:2px solid var(--indigo);border-radius:14px;padding:10px 14px;text-align:left;
+  font-size:1.1rem;line-height:2.1;min-height:60px;font-family:"Hiragino Mincho ProN","Yu Mincho",serif}
+.choice:active{background:#eaf1f3}
+.choice.right{background:#dff3e6;border-color:var(--green)}
+.choice.wrong{background:#fbe0dc;border-color:var(--red)}
+.choice[disabled]{cursor:default}
+
+/* ===== 結果ポップアップ（画面の真ん中） ===== */
+.pop{position:fixed;inset:0;z-index:50;background:rgba(20,30,35,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+.pop .box{background:var(--paper);border-radius:20px;max-width:520px;width:100%;max-height:92vh;overflow:auto;
+  padding:18px 18px 16px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.35);animation:pp .22s ease-out}
+@keyframes pp{from{transform:scale(.85);opacity:0}to{transform:scale(1);opacity:1}}
+.pop .big{font-size:2.4rem;font-weight:900;line-height:1.5}
+.pop .big.ok{color:var(--green)} .pop .big.ng{color:var(--red)}
+.pop .ans{background:#fff;border:2px solid var(--line);border-radius:12px;padding:6px 10px;margin:8px 0;
+  font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-size:1.15rem;line-height:2.2}
+.pop .ans b{display:block;font-family:inherit;font-size:.8rem;color:var(--mute);font-weight:400;font-family:system-ui,sans-serif;line-height:1.6}
+.pop .poet{color:var(--mute);font-size:.9rem}
+.btn{display:block;width:100%;background:var(--indigo);color:#fff;border:0;border-radius:14px;padding:12px;font-size:1.15rem;font-weight:700;margin-top:10px}
+.btn.sub2{background:var(--paper);color:var(--indigo);border:2px solid var(--indigo)}
+.btn.red{background:var(--red)}
+
+/* ===== けっか ===== */
+.end{text-align:center;padding:10px 0}
+.end .score{font-size:3rem;font-weight:900;color:var(--indigo);line-height:1.4}
+.end .msg{font-size:1.2rem;font-weight:700;margin:4px 0 12px}
+
+/* ===== ずかん ===== */
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
+.chip{background:var(--paper);border:2px solid var(--line);border-radius:30px;padding:2px 14px;font-weight:700;font-size:.95rem}
+.chip.on{background:var(--indigo);border-color:var(--indigo);color:#fff}
+.card{background:var(--paper);border:2px solid var(--line);border-radius:14px;padding:8px 14px 8px;margin:0 0 10px;
+  font-family:"Hiragino Mincho ProN","Yu Mincho",serif}
+.card .top{display:flex;justify-content:space-between;align-items:center;font-family:system-ui,"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;font-size:.9rem;color:var(--mute);gap:8px}
+.card .no{background:var(--red);color:#fff;border-radius:8px;padding:0 10px;font-weight:700;line-height:1.7;flex:none}
+.card .l{font-size:1.15rem;line-height:2.3}
+.badge{font-size:.8rem;font-weight:700;border-radius:20px;padding:0 10px;flex:none;line-height:1.7;font-family:system-ui,sans-serif}
+.b-ok{background:#dff3e6;color:#1f7a45}.b-ng{background:#fbe0dc;color:#a52a1d}.b-new{background:#eee8d6;color:var(--mute)}
+
+/* ===== きろく ===== */
+.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 10px}
+.sum div{background:var(--paper);border:2px solid var(--line);border-radius:12px;text-align:center;padding:6px 2px;line-height:1.5;font-size:.9rem}
+.sum b{display:block;font-size:1.6rem}
+.map{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin:6px 0 10px}
+.map span{aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:6px;font-size:.72rem;font-weight:700;background:#eee8d6;color:var(--mute)}
+.map .ok{background:var(--green);color:#fff}.map .ng{background:var(--red);color:#fff}
+.legend{font-size:.85rem;color:var(--mute)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin:0 3px 0 8px}
+.reset{background:none;border:1px solid var(--line);border-radius:10px;padding:6px 14px;color:var(--mute);font-size:.85rem;margin-top:22px}
+
+/* ===== ごほうび ===== */
+.rank{display:flex;align-items:center;gap:12px;background:linear-gradient(135deg,#fff6d6,#ffeaa8);border:2px solid var(--gold);border-radius:16px;padding:10px 14px;margin:8px 0 12px;line-height:1.5}
+.rank .ric{font-size:2.6rem;line-height:1}
+.rank b{display:block;font-size:1.25rem}
+.rank small{color:var(--mute);font-size:.85rem}
+.rankline{margin:2px 0 6px;font-weight:700}
+.trophies{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:6px 0 10px}
+.tr{background:var(--paper);border:2px solid var(--gold);border-radius:12px;padding:8px 6px;text-align:center;line-height:1.5;font-size:.9rem}
+.tr .t{font-size:1.9rem;line-height:1.3}
+.tr b{display:block}
+.tr small{color:var(--mute);font-size:.78rem;display:block}
+.tr.lock{border-color:var(--line);background:#f2ecd9;opacity:.75}
+.tr.lock .t{filter:grayscale(1);opacity:.5}
+.newT{background:#fff6d6;border:2px solid var(--gold);border-radius:14px;padding:6px 10px;margin:8px 0;font-weight:700;line-height:1.7}
+.newT div{font-size:1.1rem}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="inner">
+    <h1>
+      <span>🎴 <ruby>百人一首<rt>ひゃくにんいっしゅ</rt></ruby> おぼえよう</span>
+      <span class="meter"><span id="meterTxt">おぼえた 0/100</span><span class="bar"><i id="meterBar"></i></span></span>
+    </h1>
+    <nav>
+      <button data-tab="quiz" class="on"><span class="ic">🎴</span>クイズ</button>
+      <button data-tab="zukan"><span class="ic">📖</span>ずかん</button>
+      <button data-tab="log"><span class="ic">🏅</span>きろく</button>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- クイズ -->
+  <section id="tab-quiz">
+    <div id="qMenu">
+      <div class="rankline" id="rankLine"></div>
+      <h2>どこを れんしゅう する？</h2>
+      <p class="sub">上の<ruby>句<rt>く</rt></ruby>を よんで、<ruby>下<rt>しも</rt></ruby>の<ruby>句<rt>く</rt></ruby>を 4つから えらぼう。2<ruby>回<rt>かい</rt></ruby> れんぞくで あたると「おぼえた」★ に なるよ。</p>
+      <div class="grid" id="rangeGrid"></div>
+    </div>
+    <div id="qPlay" class="hide"></div>
+    <div id="qEnd" class="hide"></div>
+  </section>
+
+  <!-- ずかん -->
+  <section id="tab-zukan" class="hide">
+    <h2>📖 ずかん</h2>
+    <p class="sub">ぜんぶの<ruby>歌<rt>うた</rt></ruby>を よめるよ。クイズの まえに ながめてみよう。</p>
+    <div class="chips" id="chips"></div>
+    <div id="list"></div>
+  </section>
+
+  <!-- きろく -->
+  <section id="tab-log" class="hide">
+    <h2>🏅 きろく</h2>
+    <div id="rankBox"></div>
+    <div class="sum" id="sum"></div>
+    <div class="map" id="map"></div>
+    <div class="legend"><i style="background:var(--green)"></i>おぼえた<i style="background:var(--red)"></i>まちがえた<i style="background:#eee8d6"></i>まだ</div>
+    <h2>🏆 ごほうび</h2>
+    <p class="sub">いろが ついた ものが もらった ごほうび。ぜんぶ あつめてみよう！</p>
+    <div class="trophies" id="trophies"></div>
+    <button class="reset" id="resetBtn">きろくを ぜんぶ けす</button>
+  </section>
+
+</div>
+
+<div id="pop" class="pop hide"><div class="box" id="popBox"></div></div>
+
+<script>
+/* 漢字《よみ》 の書き方でふりがなを付ける。[歌人, 上の句, 下の句] */
+const P=[
+["天智天皇《てんじてんのう》","秋《あき》の田《た》の かりほの庵《いほ》の 苫《とま》をあらみ","わが衣手《ころもで》は 露《つゆ》にぬれつつ"],
+["持統天皇《じとうてんのう》","春《はる》過《す》ぎて 夏《なつ》来《き》にけらし 白妙《しろたえ》の","衣《ころも》ほすてふ 天《あま》の香具山《かぐやま》"],
+["柿本人麻呂《かきのもとのひとまろ》","あしびきの 山鳥《やまどり》の尾《お》の しだり尾《お》の","ながながし夜《よ》を ひとりかも寝《ね》む"],
+["山部赤人《やまべのあかひと》","田子《たご》の浦《うら》に うち出《い》でて見《み》れば 白妙《しろたえ》の","富士《ふじ》の高嶺《たかね》に 雪《ゆき》は降《ふ》りつつ"],
+["猿丸大夫《さるまるだゆう》","奥山《おくやま》に もみぢふみわけ 鳴《な》く鹿《しか》の","声《こえ》きくときぞ 秋《あき》は悲《かな》しき"],
+["中納言家持《ちゅうなごんやかもち》","かささぎの 渡《わた》せる橋《はし》に おく霜《しも》の","白《しろ》きを見《み》れば 夜《よ》ぞふけにける"],
+["阿倍仲麻呂《あべのなかまろ》","天《あま》の原《はら》 ふりさけ見《み》れば 春日《かすが》なる","三笠《みかさ》の山《やま》に いでし月《つき》かも"],
+["喜撰法師《きせんほうし》","わが庵《いおり》は 都《みやこ》のたつみ しかぞすむ","世《よ》をうぢ山《やま》と 人《ひと》はいふなり"],
+["小野小町《おののこまち》","花《はな》の色《いろ》は うつりにけりな いたづらに","わが身《み》世《よ》にふる ながめせしまに"],
+["蝉丸《せみまる》","これやこの 行《ゆ》くも帰《かえ》るも わかれては","知《し》るも知《し》らぬも あふ坂《さか》の関《せき》"],
+
+["参議篁《さんぎたかむら》","わたの原《はら》 八十島《やそしま》かけて こぎいでぬと","人《ひと》には告《つ》げよ あまのつり舟《ぶね》"],
+["僧正遍昭《そうじょうへんじょう》","天《あま》つ風《かぜ》 雲《くも》のかよひ路《じ》 吹《ふ》きとぢよ","をとめの姿《すがた》 しばしとどめむ"],
+["陽成院《ようぜいいん》","筑波嶺《つくばね》の 峰《みね》より落《お》つる みなの川《がわ》","恋《こい》ぞつもりて 淵《ふち》となりぬる"],
+["河原左大臣《かわらのさだいじん》","みちのくの しのぶもぢずり 誰《たれ》ゆゑに","乱《みだ》れそめにし われならなくに"],
+["光孝天皇《こうこうてんのう》","君《きみ》がため 春《はる》の野《の》に出《い》でて 若菜《わかな》つむ","わが衣手《ころもで》に 雪《ゆき》は降《ふ》りつつ"],
+["中納言行平《ちゅうなごんゆきひら》","たち別《わか》れ いなばの山《やま》の 峰《みね》に生《お》ふる","まつとし聞《き》かば 今《いま》帰《かえ》り来《こ》む"],
+["在原業平朝臣《ありわらのなりひらあそん》","ちはやぶる 神代《かみよ》もきかず 竜田川《たつたがわ》","からくれなゐに 水《みず》くくるとは"],
+["藤原敏行朝臣《ふじわらのとしゆきあそん》","住《すみ》の江《え》の 岸《きし》による波《なみ》 よるさへや","夢《ゆめ》のかよひ路《じ》 人《ひと》めよくらむ"],
+["伊勢《いせ》","難波潟《なにわがた》 みじかき蘆《あし》の ふしの間《ま》も","あはでこの世《よ》を すぐしてよとや"],
+["元良親王《もとよししんのう》","わびぬれば 今《いま》はた同《おな》じ 難波《なにわ》なる","みをつくしても あはむとぞ思《おも》ふ"],
+
+["素性法師《そせいほうし》","今《いま》来《こ》むと いひしばかりに 長月《ながつき》の","有明《ありあけ》の月《つき》を 待《ま》ち出《い》でつるかな"],
+["文屋康秀《ふんやのやすひで》","吹《ふ》くからに 秋《あき》の草木《くさき》の しをるれば","むべ山風《やまかぜ》を あらしといふらむ"],
+["大江千里《おおえのちさと》","月《つき》見《み》れば ちぢにものこそ 悲《かな》しけれ","わが身《み》ひとつの 秋《あき》にはあらねど"],
+["菅家《かんけ》","このたびは ぬさもとりあへず 手向山《たむけやま》","もみぢのにしき 神《かみ》のまにまに"],
+["三条右大臣《さんじょうのうだいじん》","名《な》にし負《お》はば 逢坂山《おうさかやま》の さねかづら","人《ひと》にしられで くるよしもがな"],
+["貞信公《ていしんこう》","小倉山《おぐらやま》 峰《みね》のもみぢ葉《ば》 心《こころ》あらば","今《いま》ひとたびの みゆき待《ま》たなむ"],
+["中納言兼輔《ちゅうなごんかねすけ》","みかの原《はら》 わきて流《なが》るる いづみ川《がわ》","いつ見《み》きとてか 恋《こい》しかるらむ"],
+["源宗于朝臣《みなもとのむねゆきあそん》","山里《やまざと》は 冬《ふゆ》ぞさびしさ まさりける","人《ひと》めも草《くさ》も かれぬと思《おも》へば"],
+["凡河内躬恒《おおしこうちのみつね》","心《こころ》あてに 折《お》らばや折《お》らむ 初霜《はつしも》の","おきまどはせる 白菊《しらぎく》の花《はな》"],
+["壬生忠岑《みぶのただみね》","有明《ありあけ》の つれなく見《み》えし 別《わか》れより","あかつきばかり うきものはなし"],
+
+["坂上是則《さかのうえのこれのり》","朝《あさ》ぼらけ 有明《ありあけ》の月《つき》と 見《み》るまでに","吉野《よしの》の里《さと》に 降《ふ》れる白雪《しらゆき》"],
+["春道列樹《はるみちのつらき》","山川《やまがわ》に 風《かぜ》のかけたる しがらみは","流《なが》れもあへぬ もみぢなりけり"],
+["紀友則《きのとものり》","ひさかたの 光《ひかり》のどけき 春《はる》の日《ひ》に","しづ心《ごころ》なく 花《はな》の散《ち》るらむ"],
+["藤原興風《ふじわらのおきかぜ》","誰《たれ》をかも 知《し》る人《ひと》にせむ 高砂《たかさご》の","松《まつ》もむかしの 友《とも》ならなくに"],
+["紀貫之《きのつらゆき》","人《ひと》はいさ 心《こころ》もしらず ふるさとは","花《はな》ぞむかしの 香《か》ににほひける"],
+["清原深養父《きよはらのふかやぶ》","夏《なつ》の夜《よ》は まだ宵《よい》ながら 明《あ》けぬるを","雲《くも》のいづこに 月《つき》やどるらむ"],
+["文屋朝康《ふんやのあさやす》","白露《しらつゆ》に 風《かぜ》の吹《ふ》きしく 秋《あき》の野《の》は","つらぬきとめぬ 玉《たま》ぞ散《ち》りける"],
+["右近《うこん》","忘《わす》らるる 身《み》をば思《おも》はず ちかひてし","人《ひと》の命《いのち》の 惜《お》しくもあるかな"],
+["参議等《さんぎひとし》","浅茅生《あさぢう》の をののしの原《はら》 しのぶれど","あまりてなどか 人《ひと》の恋《こい》しき"],
+["平兼盛《たいらのかねもり》","しのぶれど 色《いろ》に出《い》でにけり わが恋《こい》は","ものや思《おも》ふと 人《ひと》の問《と》ふまで"],
+
+["壬生忠見《みぶのただみ》","恋《こい》すてふ わが名《な》はまだき 立《た》ちにけり","人《ひと》しれずこそ 思《おも》ひそめしか"],
+["清原元輔《きよはらのもとすけ》","ちぎりきな かたみに袖《そで》を しぼりつつ","末《すえ》の松山《まつやま》 波《なみ》こさじとは"],
+["権中納言敦忠《ごんちゅうなごんあつただ》","あひ見《み》ての のちの心《こころ》に くらぶれば","昔《むかし》はものを 思《おも》はざりけり"],
+["中納言朝忠《ちゅうなごんあさただ》","あふことの 絶《た》えてしなくは なかなかに","人《ひと》をも身《み》をも 恨《うら》みざらまし"],
+["謙徳公《けんとくこう》","あはれとも いふべき人《ひと》は 思《おも》ほえで","身《み》のいたづらに なりぬべきかな"],
+["曽禰好忠《そねのよしただ》","由良《ゆら》のとを わたる舟人《ふなびと》 かぢを絶《た》え","ゆくへも知《し》らぬ 恋《こい》の道《みち》かな"],
+["恵慶法師《えぎょうほうし》","八重《やえ》むぐら しげれる宿《やど》の さびしきに","人《ひと》こそ見《み》えね 秋《あき》は来《き》にけり"],
+["源重之《みなもとのしげゆき》","風《かぜ》をいたみ 岩《いわ》うつ波《なみ》の おのれのみ","くだけてものを 思《おも》ふころかな"],
+["大中臣能宣朝臣《おおなかとみのよしのぶあそん》","みかきもり 衛士《えじ》のたく火《ひ》の 夜《よる》は燃《も》え","昼《ひる》は消《き》えつつ ものをこそ思《おも》へ"],
+["藤原義孝《ふじわらのよしたか》","君《きみ》がため 惜《お》しからざりし 命《いのち》さへ","ながくもがなと 思《おも》ひけるかな"],
+
+["藤原実方朝臣《ふじわらのさねかたあそん》","かくとだに えやはいぶきの さしも草《ぐさ》","さしも知《し》らじな 燃《も》ゆる思《おも》ひを"],
+["藤原道信朝臣《ふじわらのみちのぶあそん》","明《あ》けぬれば 暮《く》るるものとは 知《し》りながら","なほうらめしき 朝《あさ》ぼらけかな"],
+["右大将道綱母《うだいしょうみちつなのはは》","嘆《なげ》きつつ ひとりぬる夜《よ》の 明《あ》くる間《ま》は","いかに久《ひさ》しき ものとかは知《し》る"],
+["儀同三司母《ぎどうさんしのはは》","忘《わす》れじの 行《ゆ》く末《すえ》までは かたければ","今日《きょう》をかぎりの 命《いのち》ともがな"],
+["大納言公任《だいなごんきんとう》","滝《たき》の音《おと》は 絶《た》えて久《ひさ》しく なりぬれど","名《な》こそ流《なが》れて なほ聞《き》こえけれ"],
+["和泉式部《いずみしきぶ》","あらざらむ この世《よ》のほかの 思《おも》ひ出《で》に","今《いま》ひとたびの あふこともがな"],
+["紫式部《むらさきしきぶ》","めぐりあひて 見《み》しやそれとも わかぬまに","雲《くも》がくれにし 夜半《よわ》の月《つき》かな"],
+["大弐三位《だいにのさんみ》","有馬山《ありまやま》 猪名《いな》の笹原《ささはら》 風《かぜ》吹《ふ》けば","いでそよ人《ひと》を 忘《わす》れやはする"],
+["赤染衛門《あかぞめえもん》","やすらはで 寝《ね》なましものを さ夜《よ》ふけて","かたぶくまでの 月《つき》を見《み》しかな"],
+["小式部内侍《こしきぶのないし》","大江山《おおえやま》 いく野《の》の道《みち》の 遠《とお》ければ","まだふみもみず 天《あま》の橋立《はしだて》"],
+
+["伊勢大輔《いせのたいふ》","いにしへの 奈良《なら》の都《みやこ》の 八重桜《やえざくら》","けふ九重《ここのえ》に にほひぬるかな"],
+["清少納言《せいしょうなごん》","夜《よ》をこめて 鳥《とり》のそらねは はかるとも","世《よ》に逢坂《おうさか》の 関《せき》はゆるさじ"],
+["左京大夫道雅《さきょうのだいぶみちまさ》","今《いま》はただ 思《おも》ひ絶《た》えなむ とばかりを","人《ひと》づてならで いふよしもがな"],
+["権中納言定頼《ごんちゅうなごんさだより》","朝《あさ》ぼらけ 宇治《うじ》の川霧《かわぎり》 たえだえに","あらはれわたる 瀬々《せぜ》の網代木《あじろぎ》"],
+["相模《さがみ》","恨《うら》みわび ほさぬ袖《そで》だに あるものを","恋《こい》に朽《く》ちなむ 名《な》こそ惜《お》しけれ"],
+["大僧正行尊《だいそうじょうぎょうそん》","もろともに あはれと思《おも》へ 山桜《やまざくら》","花《はな》よりほかに 知《し》る人《ひと》もなし"],
+["周防内侍《すおうのないし》","春《はる》の夜《よ》の 夢《ゆめ》ばかりなる 手枕《たまくら》に","かひなく立《た》たむ 名《な》こそ惜《お》しけれ"],
+["三条院《さんじょういん》","心《こころ》にも あらでうき世《よ》に ながらへば","恋《こい》しかるべき 夜半《よわ》の月《つき》かな"],
+["能因法師《のういんほうし》","嵐《あらし》吹《ふ》く 三室《みむろ》の山《やま》の もみぢ葉《ば》は","竜田《たつた》の川《かわ》の にしきなりけり"],
+["良暹法師《りょうぜんほうし》","さびしさに 宿《やど》を立《た》ち出《い》でて ながむれば","いづくも同《おな》じ 秋《あき》の夕暮《ゆうぐ》れ"],
+
+["大納言経信《だいなごんつねのぶ》","夕《ゆう》されば 門田《かどた》の稲葉《いなば》 おとづれて","蘆《あし》のまろ屋《や》に 秋風《あきかぜ》ぞ吹《ふ》く"],
+["祐子内親王家紀伊《ゆうしないしんのうけのきい》","音《おと》に聞《き》く 高師《たかし》の浜《はま》の あだ波《なみ》は","かけじや袖《そで》の ぬれもこそすれ"],
+["権中納言匡房《ごんちゅうなごんまさふさ》","高砂《たかさご》の 尾上《おのえ》の桜《さくら》 咲《さ》きにけり","外山《とやま》の霞《かすみ》 たたずもあらなむ"],
+["源俊頼朝臣《みなもとのとしよりあそん》","憂《う》かりける 人《ひと》を初瀬《はつせ》の 山《やま》おろしよ","はげしかれとは 祈《いの》らぬものを"],
+["藤原基俊《ふじわらのもととし》","契《ちぎ》りおきし させもが露《つゆ》を 命《いのち》にて","あはれ今年《ことし》の 秋《あき》もいぬめり"],
+["法性寺入道前関白太政大臣《ほっしょうじにゅうどうさきのかんぱくだじょうだいじん》","わたの原《はら》 漕《こ》ぎ出《い》でて見《み》れば ひさかたの","雲居《くもい》にまがふ 沖《おき》つ白波《しらなみ》"],
+["崇徳院《すとくいん》","瀬《せ》をはやみ 岩《いわ》にせかるる 滝川《たきがわ》の","われても末《すえ》に あはむとぞ思《おも》ふ"],
+["源兼昌《みなもとのかねまさ》","淡路島《あわじしま》 かよふ千鳥《ちどり》の 鳴《な》く声《こえ》に","いく夜《よ》寝覚《ねざ》めぬ 須磨《すま》の関守《せきもり》"],
+["左京大夫顕輔《さきょうのだいぶあきすけ》","秋風《あきかぜ》に たなびく雲《くも》の たえ間《ま》より","もれ出《い》づる月《つき》の 影《かげ》のさやけさ"],
+["待賢門院堀河《たいけんもんいんのほりかわ》","長《なが》からむ 心《こころ》もしらず 黒髪《くろかみ》の","乱《みだ》れてけさは ものをこそ思《おも》へ"],
+
+["後徳大寺左大臣《ごとくだいじのさだいじん》","ほととぎす 鳴《な》きつる方《かた》を ながむれば","ただ有明《ありあけ》の 月《つき》ぞ残《のこ》れる"],
+["道因法師《どういんほうし》","思《おも》ひわび さても命《いのち》は あるものを","憂《う》きにたへぬは 涙《なみだ》なりけり"],
+["皇太后宮大夫俊成《こうたいごうぐうのだいぶしゅんぜい》","世《よ》の中《なか》よ 道《みち》こそなけれ 思《おも》ひ入《い》る","山《やま》の奥《おく》にも 鹿《しか》ぞ鳴《な》くなる"],
+["藤原清輔朝臣《ふじわらのきよすけあそん》","ながらへば またこのごろや しのばれむ","憂《う》しと見《み》し世《よ》ぞ 今《いま》は恋《こい》しき"],
+["俊恵法師《しゅんえほうし》","夜《よ》もすがら もの思《おも》ふころは 明《あ》けやらぬ","閨《ねや》のひまさへ つれなかりけり"],
+["西行法師《さいぎょうほうし》","嘆《なげ》けとて 月《つき》やはものを 思《おも》はする","かこち顔《がお》なる わが涙《なみだ》かな"],
+["寂蓮法師《じゃくれんほうし》","村雨《むらさめ》の 露《つゆ》もまだひぬ 槇《まき》の葉《は》に","霧《きり》立《た》ちのぼる 秋《あき》の夕暮《ゆうぐ》れ"],
+["皇嘉門院別当《こうかもんいんのべっとう》","難波江《なにわえ》の 蘆《あし》のかりねの ひとよゆゑ","みをつくしてや 恋《こ》ひわたるべき"],
+["式子内親王《しょくしないしんのう》","玉《たま》の緒《お》よ 絶《た》えなば絶《た》えね ながらへば","忍《しの》ぶることの 弱《よわ》りもぞする"],
+["殷富門院大輔《いんぷもんいんのたいふ》","見《み》せばやな 雄島《おじま》のあまの 袖《そで》だにも","ぬれにぞぬれし 色《いろ》はかはらず"],
+
+["後京極摂政前太政大臣《ごきょうごくせっしょうさきのだじょうだいじん》","きりぎりす 鳴《な》くや霜夜《しもよ》の さむしろに","衣《ころも》かたしき ひとりかも寝《ね》む"],
+["二条院讃岐《にじょういんのさぬき》","わが袖《そで》は 潮干《しおひ》に見《み》えぬ 沖《おき》の石《いし》の","人《ひと》こそ知《し》らね かわくまもなし"],
+["鎌倉右大臣《かまくらのうだいじん》","世《よ》の中《なか》は 常《つね》にもがもな 渚《なぎさ》漕《こ》ぐ","あまの小舟《おぶね》の 綱手《つなで》かなしも"],
+["参議雅経《さんぎまさつね》","み吉野《よしの》の 山《やま》の秋風《あきかぜ》 さ夜《よ》ふけて","ふるさと寒《さむ》く 衣《ころも》うつなり"],
+["前大僧正慈円《さきのだいそうじょうじえん》","おほけなく うき世《よ》の民《たみ》に おほふかな","わがたつ杣《そま》に 墨染《すみぞめ》の袖《そで》"],
+["入道前太政大臣《にゅうどうさきのだじょうだいじん》","花《はな》さそふ あらしの庭《にわ》の 雪《ゆき》ならで","ふりゆくものは わが身《み》なりけり"],
+["権中納言定家《ごんちゅうなごんさだいえ》","こぬ人《ひと》を まつほの浦《うら》の 夕《ゆう》なぎに","焼《や》くや藻塩《もしお》の 身《み》もこがれつつ"],
+["従二位家隆《じゅにいいえたか》","風《かぜ》そよぐ ならの小川《おがわ》の 夕暮《ゆうぐ》れは","みそぎぞ夏《なつ》の しるしなりける"],
+["後鳥羽院《ごとばいん》","人《ひと》もをし 人《ひと》もうらめし あぢきなく","世《よ》を思《おも》ふゆゑに もの思《おも》ふ身《み》は"],
+["順徳院《じゅんとくいん》","ももしきや 古《ふる》き軒端《のきば》の しのぶにも","なほあまりある 昔《むかし》なりけり"]
+];
+
+/* ---------- 道具 ---------- */
+const KEY='hyakunin_v1';
+const $=s=>document.querySelector(s);
+const rb=s=>s.replace(/([一-龥々〆ヶ]+)《([^》]+)》/g,'<ruby>$1<rt>$2</rt></ruby>');
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+let st={};
+try{st=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){st={}}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+const info=n=>st[n]||{ok:0,ng:0,streak:0};
+const mastered=n=>info(n).streak>=2;
+const missed=n=>{const x=info(n);return x.ng>0&&x.streak<2};
+const ALL=P.map((_,i)=>i+1);
+
+/* ---------- ごほうび ---------- */
+const meta=()=>st._m||(st._m={run:0,best:0,right:0,perfect:0});
+const RANKS=[[0,'🌱','かるた みならい'],[10,'🐣','うたの たまご'],[25,'🎴','かるた じょうず'],[50,'🏯','てんじょうびと'],[75,'✨','うたの たつじん'],[100,'👑','百人一首《ひゃくにんいっしゅ》 めいじん']];
+const masteredCount=()=>ALL.filter(mastered).length;
+const curRank=()=>{const m=masteredCount();let r=RANKS[0];RANKS.forEach(x=>{if(m>=x[0])r=x});return r};
+const TROPHIES=[
+  {id:'first',ic:'🌸',name:'はじめの いっぽ',desc:'はじめて せいかい する',ok:()=>meta().right>=1},
+  ...RANKS.slice(1).map(r=>({id:'m'+r[0],ic:r[1],name:r[2],desc:r[0]+'首《しゅ》 おぼえる',ok:()=>masteredCount()>=r[0]})),
+  {id:'perfect',ic:'💯',name:'ぜんぶ せいかい！',desc:'10もん ぜんぶ せいかい',ok:()=>meta().perfect>=1},
+  {id:'run10',ic:'🔥',name:'れんぞく せいかい',desc:'10もん つづけて せいかい',ok:()=>meta().best>=10},
+  ...Array.from({length:10},(_,i)=>({id:'ch'+(i+1),ic:'🏆',name:(i*10+1)+'〜'+(i*10+10)+' クリア',desc:'この 10首《しゅ》を ぜんぶ おぼえる',ok:()=>ALL.slice(i*10,i*10+10).every(mastered)}))
+];
+const earnedIds=()=>TROPHIES.filter(t=>t.ok()).map(t=>t.id);
+function claim(){
+  const seen=st._t||(st._t=[]);
+  const fresh=TROPHIES.filter(t=>t.ok()&&!seen.includes(t.id));
+  fresh.forEach(t=>seen.push(t.id));
+  if(fresh.length)save();
+  return fresh;
+}
+function newHtml(list){
+  if(!list.length)return '';
+  return '<div class="newT">🎉 あたらしい ごほうび！'+list.map(t=>'<div>'+t.ic+' '+rb(t.name)+'</div>').join('')+'</div>';
+}
+
+/* ---------- タブ ---------- */
+function showTab(t){
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+  ['quiz','zukan','log'].forEach(k=>$('#tab-'+k).classList.toggle('hide',k!==t));
+  if(t==='zukan')renderList();
+  if(t==='log')renderLog();
+  if(t==='quiz'&&q.active===false)renderMenu();
+  window.scrollTo(0,0);
+}
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
+
+function renderMeter(){
+  const m=ALL.filter(mastered).length;
+  $('#meterTxt').textContent='おぼえた '+m+'/100';
+  $('#meterBar').style.width=m+'%';
+}
+
+/* ---------- クイズ：えらぶ ---------- */
+let q={active:false};
+function renderMenu(){
+  let h='';
+  const wrong=ALL.filter(missed);
+  h+='<button class="rbtn wide" data-act="all">🎲 ぜんぶから 10もん</button>';
+  h+='<button class="rbtn wide'+(wrong.length?'':' dis')+'" data-act="wrong">🔁 まちがえた<ruby>歌<rt>うた</rt></ruby> ('+wrong.length+')</button>';
+  for(let s=1;s<=100;s+=10){
+    const nums=ALL.slice(s-1,s+9),m=nums.filter(mastered).length;
+    h+='<button class="rbtn" data-act="range" data-s="'+s+'">'+s+'〜'+(s+9)+'<small>★ '+m+' / 10</small><span class="mini"><i style="width:'+(m*10)+'%"></i></span></button>';
+  }
+  $('#rangeGrid').innerHTML=h;
+  const rk=curRank();$('#rankLine').innerHTML='いまの しょうごう：'+rk[1]+' '+rb(rk[2]);
+  $('#qMenu').classList.remove('hide');$('#qPlay').classList.add('hide');$('#qEnd').classList.add('hide');
+  q={active:false};
+}
+$('#rangeGrid').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const a=b.dataset.act;
+  if(a==='all')start(shuffle(ALL).slice(0,10));
+  else if(a==='wrong'){const w=ALL.filter(missed);if(w.length)start(shuffle(w).slice(0,10));}
+  else if(a==='range'){const s=+b.dataset.s;start(shuffle(ALL.slice(s-1,s+9)));}
+});
+
+/* ---------- クイズ：もんだい ---------- */
+function start(list){
+  q={active:true,list,i:0,score:0,locked:false,again:list};
+  $('#qMenu').classList.add('hide');$('#qEnd').classList.add('hide');$('#qPlay').classList.remove('hide');
+  renderQ();
+}
+function renderQ(){
+  const no=q.list[q.i],p=P[no-1];
+  const others=shuffle(ALL.filter(n=>n!==no)).slice(0,3);
+  q.opts=shuffle([no,...others]);q.no=no;q.locked=false;
+  let h='<div class="qhead"><span>もんだい '+(q.i+1)+' / '+q.list.length+'　<span style="color:var(--green)">⭕ '+q.score+'</span></span><button class="quit" id="quitBtn">やめる</button></div>';
+  h+='<div class="qcard"><span class="tag">上《かみ》の句《く》</span><div class="kami">'+rb(p[1])+'</div></div>';
+  h+='<div class="ask">つづきの 下《しも》の句《く》は どれ？</div><div class="choices">';
+  q.opts.forEach((n,k)=>{h+='<button class="choice" data-k="'+k+'">'+rb(P[n-1][2])+'</button>'});
+  h+='</div>';
+  // ふりがな付きの「上の句」タグ
+  h=h.replace('上《かみ》の句《く》','<ruby>上<rt>かみ</rt></ruby>の<ruby>句<rt>く</rt></ruby>').replace('下《しも》の句《く》','<ruby>下<rt>しも</rt></ruby>の<ruby>句<rt>く</rt></ruby>');
+  $('#qPlay').innerHTML=h;
+  window.scrollTo(0,0);
+}
+$('#qPlay').addEventListener('click',e=>{
+  if(e.target.id==='quitBtn'){ask('クイズを やめますか？<br><small style="font-weight:400;color:var(--mute)">ここまでの きろくは のこります</small>','やめる',renderMenu);return;}
+  const b=e.target.closest('.choice');if(!b||q.locked)return;
+  q.locked=true;
+  const pick=q.opts[+b.dataset.k],ok=pick===q.no;
+  const x=info(q.no);
+  if(ok){x.ok++;x.streak++;q.score++}else{x.ng++;x.streak=0}
+  st[q.no]=x;
+  const M=meta();
+  if(ok){M.run++;M.right++;if(M.run>M.best)M.best=M.run}else M.run=0;
+  const fresh=claim();
+  save();renderMeter();
+  document.querySelectorAll('.choice').forEach((c,k)=>{
+    c.disabled=true;
+    if(q.opts[k]===q.no)c.classList.add('right');
+    else if(c===b)c.classList.add('wrong');
+  });
+  const p=P[q.no-1];
+  const last=q.i===q.list.length-1;
+  let h='<div class="big '+(ok?'ok':'ng')+'">'+(ok?'⭕ せいかい！':'❌ ざんねん…')+'</div>';
+  if(ok&&x.streak>=2)h+='<div style="font-weight:700;color:var(--gold)">★ この歌は「おぼえた」になったよ！</div>';
+  h+='<div class="ans"><b>こたえ（'+q.no+'ばんの歌）</b>'+rb(p[1])+'<br>'+rb(p[2])+'</div>';
+  h+='<div class="poet">'+rb(p[0])+'</div>';
+  h+=newHtml(fresh);
+  h+='<button class="btn" id="nextBtn">'+(last?'けっかを 見る ▶':'つぎへ ▶')+'</button>';
+  openPop(h);
+});
+function openPop(h){$('#popBox').innerHTML=h;$('#pop').classList.remove('hide')}
+let onYes=null;
+function ask(msg,yesLabel,fn){
+  onYes=fn;
+  openPop('<div style="font-size:1.2rem;font-weight:700;line-height:1.8;margin:6px 0 10px">'+msg+'</div>'
+    +'<button class="btn red" id="yesBtn">'+yesLabel+'</button><button class="btn sub2" id="noBtn">やめておく</button>');
+}
+function closePop(){$('#pop').classList.add('hide')}
+$('#popBox').addEventListener('click',e=>{
+  if(e.target.id==='yesBtn'){closePop();const f=onYes;onYes=null;if(f)f();return;}
+  if(e.target.id==='noBtn'){closePop();onYes=null;return;}
+  if(e.target.id==='nextBtn'){
+    closePop();
+    if(q.i<q.list.length-1){q.i++;renderQ()}else showEnd();
+  }
+});
+
+function showEnd(){
+  const n=q.list.length,s=q.score;
+  const msg=s===n?'ぜんぶ せいかい！ すごい！！🎉':s>=n*0.7?'とても よくできました！👏':s>=n*0.4?'いいかんじ！ もういちど やってみよう💪':'だいじょうぶ！ くりかえすと おぼえられるよ🌱';
+  const wr=q.list.filter(missed).length;
+  if(s===n&&n>=10)meta().perfect++;
+  const fresh=claim();save();
+  let h='<div class="end"><div style="font-weight:700">けっか</div><div class="score">'+s+' / '+n+'</div><div class="msg">'+msg+'</div></div>';
+  h+=newHtml(fresh);
+  h+='<button class="btn" id="againBtn">もういちど おなじ 歌で</button>';
+  if(wr)h+='<button class="btn red" id="missBtn">まちがえた 歌だけ やる ('+wr+')</button>';
+  h+='<button class="btn sub2" id="menuBtn">えらびなおす</button>';
+  $('#qEnd').innerHTML=h;
+  $('#qPlay').classList.add('hide');$('#qEnd').classList.remove('hide');
+  q.active=false;
+  window.scrollTo(0,0);
+}
+$('#qEnd').addEventListener('click',e=>{
+  if(e.target.id==='againBtn')start(shuffle(q.again));
+  else if(e.target.id==='missBtn')start(shuffle(q.again.filter(missed)));
+  else if(e.target.id==='menuBtn')renderMenu();
+});
+
+/* ---------- ずかん ---------- */
+let filt='all';
+const FILT=[['all','ぜんぶ'],['ok','★ おぼえた'],['ng','まちがえた'],['new','まだ']];
+function status(n){return mastered(n)?'ok':missed(n)?'ng':'new'}
+function renderList(){
+  $('#chips').innerHTML=FILT.map(f=>'<button class="chip'+(filt===f[0]?' on':'')+'" data-f="'+f[0]+'">'+f[1]+'</button>').join('');
+  const items=ALL.filter(n=>filt==='all'||status(n)===filt);
+  const lab={ok:['★ おぼえた','b-ok'],ng:['まちがえた','b-ng'],new:['まだ','b-new']};
+  $('#list').innerHTML=items.length?items.map(n=>{
+    const p=P[n-1],s=status(n);
+    return '<div class="card"><div class="top"><span class="no">'+n+'</span><span style="flex:1;min-width:0">'+rb(p[0])+'</span><span class="badge '+lab[s][1]+'">'+lab[s][0]+'</span></div>'
+      +'<div class="l">'+rb(p[1])+'</div><div class="l">'+rb(p[2])+'</div></div>';
+  }).join(''):'<p class="sub">この 一覧には まだ 歌が ないよ。</p>';
+}
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;filt=b.dataset.f;renderList()});
+
+/* ---------- きろく ---------- */
+function renderLog(){
+  const ok=ALL.filter(n=>status(n)==='ok').length,ng=ALL.filter(n=>status(n)==='ng').length;
+  $('#sum').innerHTML='<div><b style="color:var(--green)">'+ok+'</b>おぼえた</div><div><b style="color:var(--red)">'+ng+'</b>まちがえた</div><div><b>'+(100-ok-ng)+'</b>まだ</div>';
+  $('#map').innerHTML=ALL.map(n=>'<span class="'+status(n)+'">'+n+'</span>').join('');
+  const rk=curRank(),m=masteredCount(),nx=RANKS.find(x=>x[0]>m);
+  $('#rankBox').innerHTML='<div class="rank"><div class="ric">'+rk[1]+'</div><div><small>いまの しょうごう</small><b>'+rb(rk[2])+'</b>'
+    +(nx?'<small>'+rb('つぎは「'+nx[2]+'」まで あと '+(nx[0]-m)+'首《しゅ》')+'</small>':'<small>ぜんぶ おぼえました！ おめでとう！</small>')+'</div></div>';
+  const got=earnedIds();
+  $('#trophies').innerHTML=TROPHIES.map(t=>{const o=got.includes(t.id);
+    return '<div class="tr'+(o?'':' lock')+'"><span class="t">'+(o?t.ic:'❔')+'</span><b>'+rb(t.name)+'</b><small>'+rb(t.desc)+'</small></div>'}).join('');
+}
+$('#resetBtn').addEventListener('click',()=>{
+  ask('きろくを ぜんぶ けします。<br>もとには もどせません。<br>ほんとうに いい？','けす',()=>{st={};save();renderMeter();renderLog();});
+});
+
+renderMeter();renderMenu();
+</script>
+</body>
+</html>
