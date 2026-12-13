@@ -278,6 +278,22 @@ body.playing nav button{font-size:.85rem;padding:6px 0 5px}
 .kmt{flex:1;min-width:0;font-size:.95rem;line-height:2.1}
 .kmline{background:#fff6d6;border:1px solid var(--gold);border-radius:6px;padding:2px 10px;margin:4px 0;line-height:2;font-size:.95rem}
 .kmline b{color:var(--red);font-size:1.1rem}
+
+/* ===== 範囲ごとの きろく・おすすめ ===== */
+.rbtn .stt{display:block;font-style:normal;font-size:.8rem;font-weight:700;color:var(--mute);line-height:1.7}
+.rbtn.done{border-color:var(--green);background:#f1faf3}
+.rbtn.done .stt{color:var(--green)}
+.rbtn.rec{border-color:var(--gold);box-shadow:0 0 0 3px rgba(233,168,32,.35),0 2px 0 rgba(120,90,40,.15);position:relative}
+.tagrec{position:absolute;top:-10px;right:6px;background:var(--gold);color:#fff;font-style:normal;font-size:.72rem;font-weight:700;border-radius:10px;padding:0 8px;line-height:1.7}
+.reco{background:#fff6d6;border:2px solid var(--gold);border-radius:10px;padding:6px 12px 8px;margin:8px 0 12px;line-height:2}
+.reco .rs{font-size:1.25rem;color:var(--red)}
+.reco .btn{margin-top:4px;padding:8px}
+.reco2{font-size:.85rem;color:var(--mute);line-height:1.8;margin-top:4px}
+.recline{margin:8px 0 2px;font-weight:700;color:#b8860b;line-height:1.8}
+.runlog{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--paper)}
+.rl{display:grid;grid-template-columns:.8fr 1.1fr 1.1fr;gap:4px;padding:2px 10px;border-bottom:1px solid var(--line);font-size:.9rem;line-height:1.9}
+.rl:last-child{border-bottom:0}
+.rl.head{background:#efe6cc;font-weight:700}
 </style>
 </head>
 <body>
@@ -306,6 +322,7 @@ body.playing nav button{font-size:.85rem;padding:6px 0 5px}
       <div class="rankline" id="rankLine"></div>
       <h2>どこを れんしゅう する？</h2>
       <p class="sub">上の<ruby>句<rt>く</rt></ruby>を よんで、<ruby>下<rt>しも</rt></ruby>の<ruby>句<rt>く</rt></ruby>を 4つから えらぼう。2<ruby>回<rt>かい</rt></ruby> あたると「おぼえた」★ に なるよ。まちがえても だいじょうぶ！</p>
+      <div id="qReco"></div>
       <div class="grid" id="rangeGrid"></div>
     </div>
     <div id="qPlay" class="qplay hide"></div>
@@ -317,6 +334,7 @@ body.playing nav button{font-size:.85rem;padding:6px 0 5px}
     <div id="kMenu">
       <h2>🖐 <ruby>札<rt>ふだ</rt></ruby>とり</h2>
       <p class="sub">上の<ruby>句<rt>く</rt></ruby>が すこしずつ <ruby>読<rt>よ</rt></ruby>まれるよ。ならんだ <ruby>取<rt>と</rt></ruby>り<ruby>札<rt>ふだ</rt></ruby>から、つづきの <ruby>下<rt>しも</rt></ruby>の<ruby>句<rt>く</rt></ruby>の <ruby>札<rt>ふだ</rt></ruby>を タップして とろう！ ちがう <ruby>札<rt>ふだ</rt></ruby>を さわると「おてつき」。はやく <ruby>気<rt>き</rt></ruby>づくには「<ruby>決<rt>き</rt></ruby>まり<ruby>字<rt>じ</rt></ruby>」が たいせつだよ。</p>
+      <div id="kReco"></div>
       <div class="grid" id="kRangeGrid"></div>
     </div>
     <div id="kPlay" class="kplay hide"></div>
@@ -345,6 +363,9 @@ body.playing nav button{font-size:.85rem;padding:6px 0 5px}
     <div class="sum" id="sum"></div>
     <div class="map" id="map"></div>
     <div class="legend"><i style="background:var(--green)"></i>おぼえた<i style="background:#bfe3c9"></i>ちょっと<i style="background:var(--red)"></i>まちがえた<i style="background:#eee8d6"></i>まだ</div>
+    <h2>📝 <ruby>練習<rt>れんしゅう</rt></ruby>の きろく</h2>
+    <p class="sub">💯＝<ruby>満点<rt>まんてん</rt></ruby>。（　）は やった <ruby>回数<rt>かいすう</rt></ruby>。</p>
+    <div id="runLog"></div>
     <h2>🏆 ごほうび</h2>
     <p class="sub">いろが ついた ものが もらった ごほうび。ぜんぶ あつめてみよう！</p>
     <div class="trophies" id="trophies"></div>
@@ -567,6 +588,55 @@ function answerHtml(no,ok,o){
   return h;
 }
 
+/* ---------- れんしゅうの きろく（はんいごと）と おすすめ ---------- */
+const runRec=(mode,key)=>((st._r||{})[mode+':'+key])||null;
+function recordRun(mode,key,score,n){
+  if(!key||key[0]!=='r')return null;
+  const R=st._r||(st._r={});
+  const id=mode+':'+key;
+  const x=R[id]||(R[id]={plays:0,best:0,perfect:0,last:0,n:n});
+  x.plays++;x.last=score;x.n=n;if(score>x.best)x.best=score;if(score===n)x.perfect++;x.at=Date.now();
+  save();
+  return x;
+}
+const starsOf=s=>ALL.slice(s-1,s+9).filter(mastered).length;
+function recoFor(mode){
+  const rows=[1,11,21,31,41,51,61,71,81,91];
+  const un=rows.find(s=>!runRec(mode,'r'+s));
+  if(un)return {s:un,why:'まだ やってないよ！'};
+  const np=rows.filter(s=>!runRec(mode,'r'+s).perfect);
+  const pool=np.length?np:rows;
+  const s=pool.slice().sort((a,b)=>starsOf(a)-starsOf(b)||a-b)[0];
+  return {s:s,why:np.length?'まだ 満点《まんてん》が ないよ。ちょうせん！':'★を もっと ふやそう！'};
+}
+function runText(mode,s){const r=runRec(mode,'r'+s);return !r?'—':(r.perfect?'💯×'+r.perfect:r.best+'/'+r.n)+'（'+r.plays+'回）'}
+function rangeBtns(mode){
+  const wrong=ALL.filter(missed),rc=recoFor(mode),unit=mode==='karuta'?'まい':'もん';
+  let reco='<div class="reco">👉 <b>'+rb('きょうの おすすめ')+'</b>：<b class="rs">'+rc.s+'〜'+(rc.s+9)+'</b>　'+rb(rc.why)+'<button class="btn" data-act="range" data-s="'+rc.s+'">やってみる ▶</button>'
+    +(wrong.length>=3?'<div class="reco2">'+rb('🔁 まちがえた歌《うた》が '+wrong.length+'首《しゅ》 あるよ。「まちがえた歌」でも れんしゅうできるよ')+'</div>':'')+'</div>';
+  let grid='<button class="rbtn wide" data-act="all">🎲 ぜんぶから 10'+unit+'</button>';
+  grid+='<button class="rbtn wide'+(wrong.length?'':' dis')+'" data-act="wrong">🔁 まちがえた<ruby>歌<rt>うた</rt></ruby> ('+wrong.length+')</button>';
+  for(let s=1;s<=100;s+=10){
+    const m=starsOf(s),r=runRec(mode,'r'+s);
+    const stt=!r?'⚪ まだ':(r.perfect?rb('💯 満点《まんてん》 ×'+r.perfect):'▶ '+rb('最高《さいこう》')+' '+r.best+'/'+r.n);
+    grid+='<button class="rbtn'+(r&&r.perfect?' done':'')+(s===rc.s?' rec':'')+'" data-act="range" data-s="'+s+'">'+s+'〜'+(s+9)+'<em class="stt">'+stt+'</em><small>★ '+m+' / 10</small><span class="mini"><i style="width:'+(m*10)+'%"></i></span>'+(s===rc.s?'<i class="tagrec">おすすめ</i>':'')+'</button>';
+  }
+  return {reco:reco,grid:grid};
+}
+function pickList(b){
+  const a=b.dataset.act;
+  if(a==='all')return {list:shuffle(ALL).slice(0,10),key:'all'};
+  if(a==='wrong'){const w=ALL.filter(missed);return w.length?{list:shuffle(w).slice(0,10),key:'wrong'}:null}
+  if(a==='range'){const s=+b.dataset.s;return {list:shuffle(ALL.slice(s-1,s+9)),key:'r'+s}}
+  return null;
+}
+function recLine(mode,key,score,n){
+  if(!key||key[0]!=='r')return '';
+  const r=runRec(mode,key),s=+key.slice(1);
+  const more=(score===n&&starsOf(s)<10)?'<br><span style="font-weight:400;color:var(--green)">'+rb('もう 1回 ぜんぶ せいかいすると ★ おぼえた に なるよ！')+'</span>':'';
+  return '<div class="recline">'+rb(score===n?'💯 '+s+'〜'+(s+9)+'で 満点《まんてん》！ きろくしたよ！':'この はんい（'+s+'〜'+(s+9)+'）の 最高《さいこう》きろく：'+r.best+' / '+r.n)+more+'</div>';
+}
+
 /* ---------- 画面の高さ ---------- */
 function setHH(){document.documentElement.style.setProperty('--hh',document.querySelector('header').offsetHeight+'px')}
 function setPlaying(on){document.body.classList.toggle('playing',!!on);setHH()}
@@ -599,31 +669,21 @@ function renderMeter(){
 /* ---------- クイズ：えらぶ ---------- */
 let q={active:false};
 function renderMenu(){
-  let h='';
-  const wrong=ALL.filter(missed);
-  h+='<button class="rbtn wide" data-act="all">🎲 ぜんぶから 10もん</button>';
-  h+='<button class="rbtn wide'+(wrong.length?'':' dis')+'" data-act="wrong">🔁 まちがえた<ruby>歌<rt>うた</rt></ruby> ('+wrong.length+')</button>';
-  for(let s=1;s<=100;s+=10){
-    const nums=ALL.slice(s-1,s+9),m=nums.filter(mastered).length;
-    h+='<button class="rbtn" data-act="range" data-s="'+s+'">'+s+'〜'+(s+9)+'<small>★ '+m+' / 10</small><span class="mini"><i style="width:'+(m*10)+'%"></i></span></button>';
-  }
-  $('#rangeGrid').innerHTML=h;
+  const rbn=rangeBtns('quiz');
+  $('#qReco').innerHTML=rbn.reco;
+  $('#rangeGrid').innerHTML=rbn.grid;
   const rk=curRank();$('#rankLine').innerHTML='いまの しょうごう：'+rk[1]+' '+rb(rk[2]);
   $('#qMenu').classList.remove('hide');$('#qPlay').classList.add('hide');$('#qEnd').classList.add('hide');
   q={active:false};
   setPlaying(false);
 }
-$('#rangeGrid').addEventListener('click',e=>{
-  const b=e.target.closest('button');if(!b)return;
-  const a=b.dataset.act;
-  if(a==='all')start(shuffle(ALL).slice(0,10));
-  else if(a==='wrong'){const w=ALL.filter(missed);if(w.length)start(shuffle(w).slice(0,10));}
-  else if(a==='range'){const s=+b.dataset.s;start(shuffle(ALL.slice(s-1,s+9)));}
-});
+const onQPick=e=>{const b=e.target.closest('[data-act]');if(!b)return;const r=pickList(b);if(r)start(r.list,r.key)};
+$('#rangeGrid').addEventListener('click',onQPick);
+$('#qReco').addEventListener('click',onQPick);
 
 /* ---------- クイズ：もんだい ---------- */
-function start(list){
-  q={active:true,list,i:0,score:0,locked:false,again:list};
+function start(list,key){
+  q={active:true,list,i:0,score:0,locked:false,again:list,key:key};
   setPlaying(true);
   $('#qMenu').classList.add('hide');$('#qEnd').classList.add('hide');$('#qPlay').classList.remove('hide');
   renderQ();
@@ -712,8 +772,9 @@ function showEnd(){
   const msg=s===n?'ぜんぶ せいかい！ すごい！！🎉':s>=n*0.7?'とても よくできました！👏':s>=n*0.4?'いいかんじ！ もういちど やってみよう💪':'だいじょうぶ！ くりかえすと おぼえられるよ🌱';
   const wr=q.list.filter(missed).length;
   if(s===n&&n>=10)meta().perfect++;
+  recordRun('quiz',q.key,s,n);
   const fresh=claim();save();
-  let h='<div class="end"><div style="font-weight:700">けっか</div><div class="score">'+s+' / '+n+'</div><div class="msg">'+msg+'</div></div>';
+  let h='<div class="end"><div style="font-weight:700">けっか</div><div class="score">'+s+' / '+n+'</div><div class="msg">'+msg+'</div>'+recLine('quiz',q.key,s,n)+'</div>';
   h+=newHtml(fresh);
   h+='<button class="btn" id="againBtn">もういちど おなじ 歌で</button>';
   if(wr)h+='<button class="btn red" id="missBtn">まちがえた 歌だけ やる ('+wr+')</button>';
@@ -725,8 +786,8 @@ function showEnd(){
   window.scrollTo(0,0);
 }
 $('#qEnd').addEventListener('click',e=>{
-  if(e.target.id==='againBtn')start(shuffle(q.again));
-  else if(e.target.id==='missBtn')start(shuffle(q.again.filter(missed)));
+  if(e.target.id==='againBtn')start(shuffle(q.again),q.key);
+  else if(e.target.id==='missBtn')start(shuffle(q.again.filter(missed)),'wrong');
   else if(e.target.id==='menuBtn')renderMenu();
 });
 
@@ -756,6 +817,9 @@ function renderLog(){
   const rk=curRank(),m=masteredCount(),nx=RANKS.find(x=>x[0]>m);
   $('#rankBox').innerHTML='<div class="rank"><div class="ric">'+rk[1]+'</div><div><small>いまの しょうごう</small><b>'+rb(rk[2])+'</b>'
     +(nx?'<small>'+rb('つぎは「'+nx[2]+'」まで あと '+(nx[0]-m)+'首《しゅ》')+'</small>':'<small>ぜんぶ おぼえました！ おめでとう！</small>')+'</div></div>';
+  let rl='<div class="runlog"><div class="rl head"><span>はんい</span><span>クイズ</span><span>'+rb('札《ふだ》')+'とり</span></div>';
+  for(let s=1;s<=100;s+=10)rl+='<div class="rl"><span>'+s+'〜'+(s+9)+'</span><span>'+runText('quiz',s)+'</span><span>'+runText('karuta',s)+'</span></div>';
+  $('#runLog').innerHTML=rl+'</div>';
   const got=earnedIds();
   $('#trophies').innerHTML=TROPHIES.map(t=>{const o=got.includes(t.id);
     return '<div class="tr'+(o?'':' lock')+'"><span class="t">'+(o?t.ic:'❔')+'</span><b>'+rb(t.name)+'</b><small>'+rb(t.desc)+'</small></div>'}).join('');
@@ -768,36 +832,19 @@ $('#resetBtn').addEventListener('click',()=>{
 /* ---------- 札とり ---------- */
 let kt={active:false};let kTimer=null;
 function kStop(){if(kTimer){clearInterval(kTimer);kTimer=null}}
-function rangeBtns(){
-  let h='';
-  const wrong=ALL.filter(missed);
-  h+='<button class="rbtn wide" data-act="all">🎲 ぜんぶから 10まい</button>';
-  h+='<button class="rbtn wide'+(wrong.length?'':' dis')+'" data-act="wrong">🔁 まちがえた<ruby>歌<rt>うた</rt></ruby> ('+wrong.length+')</button>';
-  for(let s=1;s<=100;s+=10){
-    const m=ALL.slice(s-1,s+9).filter(mastered).length;
-    h+='<button class="rbtn" data-act="range" data-s="'+s+'">'+s+'〜'+(s+9)+'<small>★ '+m+' / 10</small><span class="mini"><i style="width:'+(m*10)+'%"></i></span></button>';
-  }
-  return h;
-}
-function pickList(b){
-  const a=b.dataset.act;
-  if(a==='all')return shuffle(ALL).slice(0,10);
-  if(a==='wrong'){const w=ALL.filter(missed);return w.length?shuffle(w).slice(0,10):null}
-  if(a==='range'){const s=+b.dataset.s;return shuffle(ALL.slice(s-1,s+9))}
-  return null;
-}
 function renderKMenu(){
   kStop();
-  $('#kRangeGrid').innerHTML=rangeBtns();
+  const rbn=rangeBtns('karuta');
+  $('#kReco').innerHTML=rbn.reco;
+  $('#kRangeGrid').innerHTML=rbn.grid;
   $('#kMenu').classList.remove('hide');$('#kPlay').classList.add('hide');$('#kEnd').classList.add('hide');
   kt={active:false};setPlaying(false);
 }
-$('#kRangeGrid').addEventListener('click',e=>{
-  const b=e.target.closest('button');if(!b)return;
-  const l=pickList(b);if(l)kStart(l);
-});
-function kStart(list){
-  kt={active:true,list:list,i:0,score:0,miss:0,again:list,locked:false};
+const onKPick=e=>{const b=e.target.closest('[data-act]');if(!b)return;const r=pickList(b);if(r)kStart(r.list,r.key)};
+$('#kRangeGrid').addEventListener('click',onKPick);
+$('#kReco').addEventListener('click',onKPick);
+function kStart(list,key){
+  kt={active:true,list:list,i:0,score:0,miss:0,again:list,locked:false,key:key};
   setPlaying(true);
   $('#kMenu').classList.add('hide');$('#kEnd').classList.add('hide');$('#kPlay').classList.remove('hide');
   kRender();
@@ -849,8 +896,9 @@ function kEnd(){
   const n=kt.list.length,s=kt.score;
   const msg=s===n?'ぜんぶ おてつきなし！ かるたの めいじん！🎉':s>=n*0.7?'とても はやかったね！👏':s>=n*0.4?'いいかんじ！ もういちど やってみよう💪':'だいじょうぶ！ 決まり字を おぼえると とれるよ🌱';
   if(s===n&&n>=10)meta().perfect++;
+  recordRun('karuta',kt.key,s,n);
   const fresh=claim();save();
-  let h='<div class="end"><div style="font-weight:700">けっか</div><div class="score">'+s+' / '+n+'</div><div class="msg">'+rb(msg.replace('決まり字','決《き》まり字《じ》'))+'</div><div style="color:var(--mute)">おてつき '+kt.miss+'回</div></div>';
+  let h='<div class="end"><div style="font-weight:700">けっか</div><div class="score">'+s+' / '+n+'</div><div class="msg">'+rb(msg.replace('決まり字','決《き》まり字《じ》'))+'</div><div style="color:var(--mute)">おてつき '+kt.miss+'回</div>'+recLine('karuta',kt.key,s,n)+'</div>';
   h+=newHtml(fresh);
   h+='<button class="btn" id="kAgain">もういちど おなじ 歌で</button>';
   h+='<button class="btn sub2" id="kToKimari">🔤 決まり字を べんきょうする</button>';
@@ -860,7 +908,7 @@ function kEnd(){
   kt.active=false;setPlaying(false);window.scrollTo(0,0);
 }
 $('#kEnd').addEventListener('click',e=>{
-  if(e.target.id==='kAgain')kStart(shuffle(kt.again));
+  if(e.target.id==='kAgain')kStart(shuffle(kt.again),kt.key);
   else if(e.target.id==='kMenuBtn')renderKMenu();
   else if(e.target.id==='kToKimari')showTab('kimari');
 });
